@@ -19,8 +19,6 @@ import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,18 +72,20 @@ class TranscribeShareActivity : ComponentActivity() {
             // Read once: the theme cannot change while this screen is up, and the jetpref observer
             // would clash by name with the runtime one (same reasoning as RecognitionActivity).
             val theme = remember { prefs.other.settingsTheme.get() }
+            // Read once too: the mode a screen opened in is the mode it stays in, until expanded.
+            val floating = remember { prefs.dictate.importFloatingDialog.get() }
             ProvideLocalizedResources(this, appName = R.string.app_name_full) {
                 FlorisAppTheme(theme = theme) {
-                    Surface(color = MaterialTheme.colorScheme.background) {
-                        // Nothing until there is a file: while the picker is up the screen is behind it,
-                        // and an empty list here would flash "no file was shared" first.
-                        val uris = if (pickHere) picked.value else incoming
-                        if (uris != null) {
-                            TranscribeShareScreen(
-                                uris = uris,
-                                onClose = { finish() },
-                            )
-                        }
+                    // Nothing until there is a file: while the picker is up the screen is behind it,
+                    // and an empty list here would flash "no file was shared" first. The window is
+                    // translucent, so the screen paints its own background (or the floating card).
+                    val uris = if (pickHere) picked.value else incoming
+                    if (uris != null) {
+                        TranscribeShareScreen(
+                            uris = uris,
+                            floating = floating,
+                            onClose = { finish() },
+                        )
                     }
                 }
             }
