@@ -85,6 +85,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -577,51 +578,53 @@ fun TranscribeShareScreen(uris: List<Uri>, floating: Boolean, onClose: () -> Uni
         }
     }
 
-    if (expanded) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            arrangement(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp, vertical = 12.dp))
-        }
-    } else {
-        FloatingCard(onDismiss = { job?.cancel(); onClose() }) {
-            arrangement(
+    // One call site for both modes, so expanding keeps the editor (its scroll, focus and selection) mounted.
+    ShareFrame(floating = !expanded, onDismiss = { job?.cancel(); onClose() }) {
+        arrangement(
+            if (expanded) {
+                Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp, vertical = 12.dp)
+            } else {
                 Modifier.fillMaxWidth().then(if (landscape) Modifier.fillMaxHeight() else Modifier).padding(12.dp)
-            )
-        }
+            }
+        )
     }
 }
 
 /**
- * The floating arrangement: the screen as a card over the app the file was shared from.
+ * What the screen sits in: a card over the app the file was shared from, or the whole (opaque) window.
  *
  * The window itself is translucent and full size, so the card can grow into the full screen in place —
- * same activity, same composition, same upload — rather than handing over to a second activity. The
- * scrim is a sibling under the card, not its parent: a [Surface] blocks touches from the sibling below,
- * so only a tap that misses the card dismisses.
+ * same activity, same composition, same upload — rather than handing over to a second activity. Both
+ * modes are the same [Surface] restyled, never two branches, or the content would be rebuilt. The scrim
+ * is a sibling under the card, not its parent: a [Surface] blocks touches from the sibling below, so only
+ * a tap that misses the card dismisses.
  */
 @Composable
-private fun FloatingCard(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+private fun ShareFrame(floating: Boolean, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     // Insets padded on the outer box: the card stays clear of the bars, the cutout and the keyboard.
     val config = LocalConfiguration.current
     val maxHeight = (config.screenHeightDp * FLOATING_MAX_HEIGHT).dp
     // Landscape puts the header in a two-fifths column, which needs the extra width for the name to show.
     val maxWidth = if (config.orientation == Configuration.ORIENTATION_LANDSCAPE) 840.dp else FLOATING_MAX_WIDTH
     Box(Modifier.fillMaxSize()) {
+        if (floating) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(Color.Black.copy(alpha = FLOATING_SCRIM_ALPHA))
+                    .pointerInput(onDismiss) { detectTapGestures { onDismiss() } },
+            )
+        }
         Box(
-            Modifier
-                .matchParentSize()
-                .background(Color.Black.copy(alpha = FLOATING_SCRIM_ALPHA))
-                .pointerInput(onDismiss) { detectTapGestures { onDismiss() } },
-        )
-        Box(
-            modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp),
+            modifier = if (floating) Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp) else Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
         ) {
             Surface(
-                modifier = Modifier.widthIn(max = maxWidth).heightIn(max = maxHeight),
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                tonalElevation = 6.dp,
-                shadowElevation = 6.dp,
+                modifier = if (floating) Modifier.widthIn(max = maxWidth).heightIn(max = maxHeight) else Modifier.fillMaxSize(),
+                shape = if (floating) MaterialTheme.shapes.extraLarge else RectangleShape,
+                color = if (floating) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.background,
+                tonalElevation = if (floating) 6.dp else 0.dp,
+                shadowElevation = if (floating) 6.dp else 0.dp,
             ) {
                 content()
             }
@@ -659,7 +662,7 @@ private fun Footer(
 ) {
     val copy = @Composable { modifier: Modifier ->
         // Half the default side padding: at a third of the floating card's width the word wrapped ("Co/py").
-        Button(onClick = onCopy, modifier = modifier, contentPadding = PaddingValues(horizontal = 12.dp)) {
+        Button(onClick = onCopy, modifier = modifier, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
             Icon(
                 imageVector = if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
                 contentDescription = null,
