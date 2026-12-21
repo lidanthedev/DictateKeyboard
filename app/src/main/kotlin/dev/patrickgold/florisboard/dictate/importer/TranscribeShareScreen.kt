@@ -658,7 +658,8 @@ private fun Footer(
     onRevert: () -> Unit,
 ) {
     val copy = @Composable { modifier: Modifier ->
-        Button(onClick = onCopy, modifier = modifier) {
+        // Half the default side padding: at a third of the floating card's width the word wrapped ("Co/py").
+        Button(onClick = onCopy, modifier = modifier, contentPadding = PaddingValues(horizontal = 12.dp)) {
             Icon(
                 imageVector = if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
                 contentDescription = null,
