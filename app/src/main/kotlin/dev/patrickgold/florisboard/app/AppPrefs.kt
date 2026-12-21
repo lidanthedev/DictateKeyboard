@@ -943,6 +943,12 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
             key = "dictate__import_language",
             default = "",
         )
+        // Whether a shared file opens as a floating card over the app it came from, rather than the full
+        // screen it used to be. The card expands to that screen in place, so nothing is lost by starting small.
+        val importFloatingDialog = boolean(
+            key = "dictate__import_floating_dialog",
+            default = true,
+        )
         // Switching the keyboard's language also switches the dictation language, when that language is
         // one of inputLanguages (issue #431). Off by default: #347 settled that a layout says nothing
         // about the spoken language for most people, so this is for the ones for whom it does. Acts on

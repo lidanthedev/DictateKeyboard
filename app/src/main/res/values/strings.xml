@@ -2779,6 +2779,11 @@
     <string name="dictate__import_no_file" comment="Shown when the share carried nothing we could read">No audio file was shared.</string>
     <string name="dictate__import_not_audio" comment="Shown when the shared file turned out to hold no sound at all">This file contains no audio.</string>
     <string name="dictate__import_only_first" comment="Shown when several files were shared at once; {count} is how many were left out">Only the first file is transcribed – {count} more were left out.</string>
+    <string name="dictate__import_floating_title" comment="Switch in the Dictate settings: whether a shared audio file opens in a small window over the app it was shared from">Floating transcription window</string>
+    <string name="dictate__import_floating_summary_on" comment="Summary of the floating transcription window switch when on">Shared files open in a small window over the app you shared from</string>
+    <string name="dictate__import_floating_summary_off" comment="Summary of the floating transcription window switch when off">Shared files open full screen</string>
+    <string name="dictate__import_expand" comment="Accessibility label of the button that turns the floating transcription window into the full screen">Open full screen</string>
+    <string name="dictate__import_close" comment="Accessibility label of the button that closes the floating transcription window">Close</string>
 
     <!-- Dictate onboarding step -->
     <string name="dictate__setup_description" comment="Onboarding text inviting the user to set up Dictate">Set up your AI provider and API key so you can start dictating with the mic.</string>

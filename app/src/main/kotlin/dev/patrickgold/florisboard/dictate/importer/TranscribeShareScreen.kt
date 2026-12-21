@@ -16,7 +16,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.text.format.Formatter
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +47,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ContentCopy
@@ -63,6 +67,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -79,11 +84,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
@@ -127,7 +135,7 @@ import java.io.File
  * summary is the payload, not the words.
  */
 @Composable
-fun TranscribeShareScreen(uris: List<Uri>, onClose: () -> Unit) {
+fun TranscribeShareScreen(uris: List<Uri>, floating: Boolean, onClose: () -> Unit) {
     val context = LocalContext.current
     val prefs by FlorisPreferenceStore
     val scope = rememberCoroutineScope()
@@ -166,6 +174,8 @@ fun TranscribeShareScreen(uris: List<Uri>, onClose: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var activeMatch by remember { mutableStateOf(0) }
     var copied by remember { mutableStateOf(false) }
+    /** Floating card or full screen. Only the arrangement changes: every bit of state above stays put. */
+    var expanded by remember { mutableStateOf(!floating) }
     /** Recomputed from the text and the query, so an edit while searching keeps the hits honest. */
     val matches = remember(text, query) { findMatches(text, query) }
 
@@ -396,13 +406,29 @@ fun TranscribeShareScreen(uris: List<Uri>, onClose: () -> Unit) {
         Toast.makeText(context, R.string.dictate__history_audio_missing, Toast.LENGTH_SHORT).show()
     }
 
-    val header = @Composable { Header(info, skipped, providerLabel, language) { pickLanguage(it) } }
+    // Portrait floating card: everything wraps its content, so a short voice note gets a short card.
+    val compact = !expanded && !landscape
+    val header = @Composable {
+        Header(
+            info, skipped, providerLabel, language, compact = !expanded, onLanguage = { pickLanguage(it) },
+            actions = if (expanded) null else {
+                {
+                    IconButton(onClick = { expanded = true }) {
+                        Icon(Icons.Default.OpenInFull, contentDescription = stringRes(R.string.dictate__import_expand))
+                    }
+                    IconButton(onClick = { job?.cancel(); onClose() }) {
+                        Icon(Icons.Default.Close, contentDescription = stringRes(R.string.dictate__import_close))
+                    }
+                }
+            },
+        )
+    }
     val playerRow = @Composable { if (audio != null) AudioPlaybackRow(player) }
     val middle = @Composable { modifier: Modifier ->
         Box(modifier) {
             when {
                 busy && text.isEmpty() -> Column(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = if (compact) Modifier.fillMaxWidth().padding(vertical = 24.dp) else Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -437,10 +463,11 @@ fun TranscribeShareScreen(uris: List<Uri>, onClose: () -> Unit) {
                     onValueChange = { text = it },
                     matches = matches,
                     activeMatch = activeMatch,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = if (compact) Modifier.fillMaxWidth().padding(top = 8.dp) else Modifier.fillMaxSize(),
                 )
                 error != null -> Column(
-                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                    modifier = (if (compact) Modifier.fillMaxWidth().padding(top = 12.dp) else Modifier.fillMaxSize())
+                        .verticalScroll(rememberScrollState()),
                 ) {
                     Text(
                         text = error.orEmpty(),
@@ -524,26 +551,80 @@ fun TranscribeShareScreen(uris: List<Uri>, onClose: () -> Unit) {
         }
     }
 
-    val root = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp, vertical = 12.dp)
-    if (landscape) {
-        Row(root, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(
-                modifier = Modifier.weight(2f).fillMaxHeight().verticalScroll(rememberScrollState()),
-            ) {
+    val arrangement = @Composable { root: Modifier ->
+        if (landscape) {
+            Row(root, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(
+                    modifier = Modifier.weight(2f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                ) {
+                    header()
+                    playerRow()
+                    working()
+                    footer()
+                }
+                middle(Modifier.weight(3f).fillMaxHeight())
+            }
+        } else {
+            Column(root) {
                 header()
                 playerRow()
+                // fill = false in the card, so the transcript takes only the height it needs and scrolls
+                // past that, instead of stretching a ten-second note to the whole card.
+                middle(Modifier.weight(1f, fill = !compact).fillMaxWidth())
                 working()
                 footer()
             }
-            middle(Modifier.weight(3f).fillMaxHeight())
+        }
+    }
+
+    if (expanded) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            arrangement(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp, vertical = 12.dp))
         }
     } else {
-        Column(root) {
-            header()
-            playerRow()
-            middle(Modifier.weight(1f).fillMaxWidth())
-            working()
-            footer()
+        FloatingCard(onDismiss = { job?.cancel(); onClose() }) {
+            arrangement(
+                Modifier.fillMaxWidth().then(if (landscape) Modifier.fillMaxHeight() else Modifier).padding(12.dp)
+            )
+        }
+    }
+}
+
+/**
+ * The floating arrangement: the screen as a card over the app the file was shared from.
+ *
+ * The window itself is translucent and full size, so the card can grow into the full screen in place —
+ * same activity, same composition, same upload — rather than handing over to a second activity. The
+ * scrim is a sibling under the card, not its parent: a [Surface] blocks touches from the sibling below,
+ * so only a tap that misses the card dismisses.
+ */
+@Composable
+private fun FloatingCard(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    // Insets padded on the outer box: the card stays clear of the bars, the cutout and the keyboard.
+    val config = LocalConfiguration.current
+    val maxHeight = (config.screenHeightDp * FLOATING_MAX_HEIGHT).dp
+    // Landscape puts the header in a two-fifths column, which needs the extra width for the name to show.
+    val maxWidth = if (config.orientation == Configuration.ORIENTATION_LANDSCAPE) 840.dp else FLOATING_MAX_WIDTH
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(Color.Black.copy(alpha = FLOATING_SCRIM_ALPHA))
+                .pointerInput(onDismiss) { detectTapGestures { onDismiss() } },
+        )
+        Box(
+            modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Surface(
+                modifier = Modifier.widthIn(max = maxWidth).heightIn(max = maxHeight),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                tonalElevation = 6.dp,
+                shadowElevation = 6.dp,
+            ) {
+                content()
+            }
         }
     }
 }
@@ -725,11 +806,14 @@ private fun Header(
     skipped: Int,
     providerName: String,
     language: String,
+    compact: Boolean = false,
     onLanguage: (String) -> Unit,
+    /** The floating card's expand and close buttons, at the end of the row. */
+    actions: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
     Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(if (compact) 12.dp else 16.dp)) {
             // The language sits beside the two lines rather than under them: every line up here is height
             // the transcript does not get.
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -737,6 +821,9 @@ private fun Header(
                     Text(
                         text = info?.displayName ?: stringRes(R.string.dictate__import_title),
                         style = MaterialTheme.typography.titleMedium,
+                        // The card shares this row with two more buttons; a long name must not push them out.
+                        maxLines = if (compact) 1 else Int.MAX_VALUE,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -749,8 +836,9 @@ private fun Header(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Spacer(Modifier.size(12.dp))
+                Spacer(Modifier.size(if (compact) 8.dp else 12.dp))
                 LanguageButton(language, onLanguage)
+                actions?.invoke()
             }
             if (skipped > 0) {
                 Spacer(Modifier.height(8.dp))
@@ -958,6 +1046,11 @@ private fun shareText(context: Context, text: String) {
     }
     context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
+
+/** The floating card leaves the top of the sharing app in view, and stays a card on a tablet. */
+private const val FLOATING_MAX_HEIGHT = 0.8f
+private val FLOATING_MAX_WIDTH = 560.dp
+private const val FLOATING_SCRIM_ALPHA = 0.32f
 
 /** How much of the width the progress bar takes: wide enough to read, narrow enough to look placed. */
 private const val PROGRESS_WIDTH = 0.7f

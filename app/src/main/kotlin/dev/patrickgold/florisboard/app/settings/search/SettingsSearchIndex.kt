@@ -49,6 +49,7 @@ object SettingsSearchIndex {
         // Hand-added: the generator only sees rows that navigate to a route, and this one opens the
         // system file picker instead (issue #301).
         SettingsSearchEntry(R.string.dictate__import_menu, R.string.dictate__title, Routes.Settings.Dictate, anchor = "dictate__import_menu"),
+        SettingsSearchEntry(R.string.dictate__import_floating_title, R.string.dictate__title, Routes.Settings.Dictate, anchor = "dictate__import_floating_title"),
         SettingsSearchEntry(R.string.dictate__languages_title, R.string.dictate__languages_title, Routes.Settings.DictateLanguages, parentRes = R.string.dictate__title),
         // Hand-added: the languages screen is built from plain list items, not jetpref rows, so the
         // generator cannot see this switch (issue #431).

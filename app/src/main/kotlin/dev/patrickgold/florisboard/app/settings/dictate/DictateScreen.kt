@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.automirrored.filled.KeyboardReturn
 import androidx.compose.material.icons.automirrored.filled.ShortText
 import androidx.compose.material.icons.filled.AudioFile
+import androidx.compose.material.icons.filled.PictureInPicture
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Key
@@ -167,6 +168,15 @@ fun DictateScreen() = FlorisScreen {
             title = stringRes(R.string.dictate__import_menu),
             summary = stringRes(R.string.dictate__import_menu_summary),
             onClick = { importPicker.launch(TranscribeShareActivity.MIME_TYPES) },
+        )
+        // Right under the entry it changes, since a share lands on the same screen.
+        SwitchPreference(
+            prefs.dictate.importFloatingDialog,
+            icon = Icons.Default.PictureInPicture,
+            modifier = Modifier.settingsSearchAnchor("dictate__import_floating_title"),
+            title = stringRes(R.string.dictate__import_floating_title),
+            summaryOn = stringRes(R.string.dictate__import_floating_summary_on),
+            summaryOff = stringRes(R.string.dictate__import_floating_summary_off),
         )
 
         // Hub: each row opens a dedicated sub-screen (issue #153), keeping this landing page short and
